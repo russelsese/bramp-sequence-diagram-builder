@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset='utf-8'>
+    <meta http-equiv="X-UA-Compatible" content="chrome=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <meta name="google-site-verification" content="ozgnqb925nLPkhlk9qBcSvdsrY8xIZyrpnBOoDyY1hE" />
+    <link href="https://fonts.googleapis.com/css?family=Architects+Daughter" rel="stylesheet" type="text/css">
+
+    <!--[if lt IE 9]>
+    <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+
+    <link rel="stylesheet" type="text/css" href="css/style.css" media="screen" />
+    <link rel="stylesheet" type="text/css" href="css/sequence-diagram-min.css" media="screen" />
+
+    <title>js-sequence-diagrams by codemonkey</title>
+    <link rel="canonical" href="https://bramp.github.io/js-sequence-diagrams/" />
+    <style>
+      .diagram-cell { position: relative; }
+      .copy-png-btn {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        z-index: 10;
+        padding: 4px 10px;
+        background: rgba(0, 0, 0, 0.55);
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+        display: none;
+      }
+      .copy-png-btn:hover { background: rgba(0, 0, 0, 0.8); }
+    </style>
+
+  </head>
+
+  <body>
+    <header>
+      <div class="inner">
+        <h1>Sequence Diagram Builder</h1>
+      </div>
+      <a href="https://github.com/bramp/js-sequence-diagrams">
+        <img class="gh-forkme" src="https://s3.amazonaws.com/github/ribbons/forkme_right_white_ffffff.png" alt="Fork me on GitHub">
+      </a>
+    </header>
+
+    <div id="main">
+
+      <section id="demo">
+        <table align="center" class="inner">
+          <tr>
+            <td>
+            <h3>Input Text</h3>
+            <div class="editor-wrapper">
+              <div class="editor">John->Jane: Says Hello
+Note right of Jane: Jane thinks\nabout it
+Jane-->John: How are you?
+John->>Jane: I am good thanks!</div>
+            </div>
+            Theme:
+            <select class="theme">
+              <option value="simple" selected>Simple</option>
+              <option value="hand">Hand drawn</option>
+            </select>
+            <br>
+            <a href="#" class="download">Download as SVG</a>
+              | <a href="#" class="download-text">Download as Text</a>
+              | <a href="#" class="download-png">Download as PNG</a>
+            </td>
+            <td class="diagram-cell">
+              <button class="copy-png-btn">Copy PNG</button>
+              <div class="diagram">This should be a diagram! If you don't see it you need Javascript enabled</div>
+            </td>
+          </tr>
+        </table>
+
+      </section>
+
+      <div class="inner">
+  
+      </div>
+    <script src="js/jquery.min.js"></script>
+
+    <!-- Needed for the text editor -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.2.5/ace.js" type="text/javascript" charset="utf-8"></script>
+
+    <script src="js/webfont.js"></script>
+    <script src="js/snap.svg-min.js"></script>
+    <script src="js/underscore-min.js"></script>
+    <script src="js/sequence-diagram-snap-min.js"></script>
+
+    <script src="js/svginnerhtml.min.js"></script>
+    <script type="text/javascript">
+
+      function svgToPng(svg, callback) {
+        var width = parseInt(svg.width.baseVal.value);
+        var height = parseInt(svg.height.baseVal.value);
+        var svgData = new XMLSerializer().serializeToString(svg);
+        var svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+        var url = URL.createObjectURL(svgBlob);
+        var img = new Image();
+        img.onload = function() {
+          var canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0);
+          URL.revokeObjectURL(url);
+          callback(canvas);
+        };
+        img.src = url;
+      }
+
+      function setup_editor(div) {
+
+        var editor_div = div.find(".editor");
+        var diagram_div = div.find(".diagram");
+        var theme_div = div.find(".theme");
+        var download_link = div.find('.download');
+        var download_text_link = div.find('.download-text');
+        var download_png_link = div.find('.download-png');
+        var copy_png_btn = div.find('.copy-png-btn');
+
+        // Setup the editor diagram
+        var editor = ace.edit(editor_div.get(0));
+        editor.setTheme("ace/theme/crimson_editor");
+        editor.getSession().setMode("ace/mode/asciidoc");
+        editor.getSession().on('change', _.debounce(on_change, 100));
+
+        // Restore saved text from localStorage
+        var STORAGE_KEY = 'seqdiagram_text';
+        var saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          editor.setValue(saved, -1);
+        }
+        
+
+        download_text_link.click(function(ev) {
+          ev.preventDefault();
+
+          var data = editor.getValue();
+
+          // Create timestamp in format YYYYMMDD-HHMMSS
+          var now = new Date();
+          var timestamp = now.getFullYear().toString() +
+                          ("0" + (now.getMonth()+1)).slice(-2) +
+                          ("0" + now.getDate()).slice(-2) + "-" +
+                          ("0" + now.getHours()).slice(-2) +
+                          ("0" + now.getMinutes()).slice(-2) +
+                          ("0" + now.getSeconds()).slice(-2);
+
+          var filename = "seqdiagram-" + timestamp + ".txt";
+
+          // Create blob and temporary download link
+          var blob = new Blob([data], { type: "text/plain;charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+
+          // Create a temporary <a> element
+          var tempLink = document.createElement("a");
+          tempLink.href = url;
+          tempLink.download = filename;
+          document.body.appendChild(tempLink);
+          tempLink.click();
+
+          // Cleanup
+          document.body.removeChild(tempLink);
+          URL.revokeObjectURL(url);
+        });
+
+
+        download_link.click(function(ev) {
+          var svg = diagram_div.find('svg')[0];
+          var width = parseInt(svg.width.baseVal.value);
+          var height = parseInt(svg.height.baseVal.value);
+          var data = editor.getValue();
+          var xml = '<?xml version="1.0" encoding="utf-8" standalone="no"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20010904//EN" "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd"><svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" xmlns:xlink="http://www.w3.org/1999/xlink"><source><![CDATA[' + data + ']]></source>' + svg.innerHTML + '</svg>';
+
+          var a = $(this);
+          a.attr("download", "diagram.svg"); // TODO I could put title here
+          a.attr("href", "data:image/svg+xml," + encodeURIComponent(xml));
+        });
+
+        download_png_link.click(function(ev) {
+          ev.preventDefault();
+          var svg = diagram_div.find('svg')[0];
+          if (!svg) return;
+          svgToPng(svg, function(canvas) {
+            var a = document.createElement('a');
+            a.download = 'diagram.png';
+            a.href = canvas.toDataURL('image/png');
+            a.click();
+          });
+        });
+
+        copy_png_btn.click(function() {
+          var svg = diagram_div.find('svg')[0];
+          if (!svg) return;
+          var btn = $(this);
+          svgToPng(svg, function(canvas) {
+            canvas.toBlob(function(blob) {
+              navigator.clipboard.write([
+                new ClipboardItem({ 'image/png': blob })
+              ]).then(function() {
+                btn.text('Copied!');
+                setTimeout(function() { btn.text('Copy PNG'); }, 2000);
+              }).catch(function() {
+                btn.text('Failed');
+                setTimeout(function() { btn.text('Copy PNG'); }, 2000);
+              });
+            });
+          });
+        });
+
+        theme_div.change(on_change);
+        on_change();
+
+        function on_change() {
+          localStorage.setItem(STORAGE_KEY, editor.getValue());
+          try {
+            var diagram = Diagram.parse(editor.getValue());
+
+            editor.getSession().setAnnotations([]);
+
+            // Clear out old diagram
+            diagram_div.html('');
+
+            var options = {
+              theme: theme_div.val(),
+              scale: 1
+            };
+
+            // Draw
+            diagram.drawSVG(diagram_div.get(0), options);
+            copy_png_btn.show();
+
+          } catch(err) {
+            copy_png_btn.hide();
+            var annotation = {
+              type: "error", // also warning and information
+              column: 0,
+              row: 0,
+              text: err.message
+            };
+            if (err instanceof Diagram.ParseError) {
+              annotation.row    = err.loc.first_line - 1;
+              annotation.column = err.loc.first_column;
+            }
+            editor.getSession().setAnnotations([annotation]);
+            throw err;
+          }
+        }
+      }
+
+
+    
+      $(document).ready(function() {
+        // Setup all the editors
+        setup_editor($('#demo'));
+      });
+    </script>
+  </body>
+</html>
