@@ -104,9 +104,6 @@ header h2 {
     height: 210px;
 }
 
-.gh-forkme {
-  position: absolute; top: 0; right: 0; border: 0;
-}
 
 .inner {
   position: relative;
