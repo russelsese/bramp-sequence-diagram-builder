@@ -1,6 +1,8 @@
 # Sequence Diagram Builder
 
-A browser-based sequence diagram editor, modified from [bramp/js-sequence-diagrams](https://github.com/bramp/js-sequence-diagrams).
+A browser-based sequence diagram editor, modified from [bramp/js-sequence-diagrams]
+
+**[Live Demo](https://russelsese.github.io/bramp-sequence-diagram-builder/)**
 
 ## Usage
 
